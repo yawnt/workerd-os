@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>workerd-os</title>
+  <meta name="description" content="A diskless Linux ISO with only systemd and workerd that boots straight into RAM.">
+  <style>
+    :root {
+      --bg: #2355a6;
+      --bg-well: rgba(246, 244, 237, 0.14);
+      --bg-term: #1b458a;
+      --bg-term-bar: #1f4c96;
+      --term-rule: rgba(246, 244, 237, 0.18);
+      --ink: #f6f4ed;
+      --ink-pure: #ffffff;
+      --ink-soft: #d9e5f7;
+      --ink-muted: #b4cae9;
+      --rule: rgba(246, 244, 237, 0.22);
+      --rule-strong: rgba(246, 244, 237, 0.45);
+      --sans: "Helvetica Neue", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --mono: "SF Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 17px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    ::selection {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    /* Single locked grid width across all three groupings */
+    .frame {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: clamp(0.95rem, 2vh, 1.5rem) clamp(1.5rem, 3vw, 2.5rem) clamp(1.4rem, 2.8vh, 2.2rem);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(1.35rem, 3vh, 2.2rem);
+    }
+
+    /* Masthead — decoration only, fades in place */
+    header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.55rem 1rem;
+      padding-bottom: 0.72rem;
+      border-bottom: 1px solid var(--rule);
+      animation: fadeOnly 380ms ease both;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem 0.75rem;
+      min-width: 0;
+    }
+
+    .wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .disclaimer-badge {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1.35;
+      color: var(--ink-muted);
+      border: 1px solid rgba(246, 244, 237, 0.32);
+      border-radius: 3px;
+      padding: 0.16rem 0.52rem;
+      white-space: nowrap;
+    }
+
+    .signal-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.35rem 1.4rem;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+    }
+
+    .nav-links a {
+      color: var(--ink-muted);
+      text-decoration: none;
+      transition: color 160ms ease;
+    }
+
+    /* Main vertical stack — all children share 100% frame width */
+    .canvas {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(1.5rem, 3.2vh, 2.35rem);
+    }
+
+    /* Grouping 1: Full-width single-line Swiss headline */
+    h1 {
+      margin: 0;
+      width: 100%;
+      font-size: clamp(2rem, 3.95vw, 3.18rem);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.036em;
+      color: var(--ink);
+      animation: riseLead 520ms var(--ease-out) 0ms both;
+    }
+
+    h1 span {
+      font-weight: 300;
+      color: var(--ink-soft);
+    }
+
+    /* Grouping 2: Equal-edge two-column spread, top & bottom aligned */
+    .spread {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: stretch;
+      gap: clamp(2rem, 4vw, 3.5rem);
+    }
+
+    /* Left-hand story column — aligns flush top & bottom with diagram */
+    .story {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.1rem;
+      min-width: 0;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: clamp(1.36rem, 1.98vw, 1.52rem);
+      font-weight: 400;
+      line-height: 1.36;
+      letter-spacing: -0.018em;
+      color: var(--ink);
+      animation: riseLead 520ms var(--ease-out) 40ms both;
+    }
+
+    .detail {
+      margin: 0;
+      font-size: clamp(1.02rem, 1.18vw, 1.12rem);
+      font-weight: 400;
+      line-height: 1.6;
+      color: var(--ink-soft);
+      animation: riseSupport 460ms var(--ease-out) 95ms both;
+    }
+
+    .detail strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .detail code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      color: var(--ink);
+      background: var(--bg-well);
+      padding: 0.1em 0.36em;
+      border-radius: 2px;
+    }
+
+    .detail a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-color: var(--rule-strong);
+      text-underline-offset: 0.22em;
+      transition: color 150ms ease, text-decoration-color 150ms ease;
+    }
+
+    /* Right-hand unboxed animated diagram */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.9rem;
+      min-width: 0;
+      animation: stageEnter 500ms var(--ease-out) 70ms both;
+    }
+
+    .action-btn:focus-visible,
+    .copy-btn:focus-visible,
+    a:focus-visible {
+      outline: 1.5px solid var(--ink-pure);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    .diagram-canvas {
+      width: 100%;
+    }
+
+    .diagram-canvas svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .node-group {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 280ms var(--ease-out), opacity 240ms var(--ease-out);
+      will-change: transform, opacity;
+    }
+
+    .tile-elevated {
+      filter: drop-shadow(0 2px 8px rgba(17, 45, 95, 0.22));
+    }
+
+    .node-rect {
+      transition: stroke 220ms ease, fill 220ms ease;
+    }
+
+    .node-dot {
+      transition: fill 220ms ease;
+    }
+
+    .do-chip {
+      transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-out);
+    }
+
+    .do-chip rect {
+      transition: width 260ms var(--ease-out);
+    }
+
+    .do-chip text {
+      transition: transform 260ms var(--ease-out);
+    }
+
+    .do-chip.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .halo-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .halo-ring.pulsing {
+      animation: haloBreath 2.6s var(--ease-out) infinite;
+    }
+
+    .packet-dot {
+      opacity: 0;
+      transition: opacity 200ms ease;
+    }
+
+    .packet-dot.visible {
+      opacity: 1;
+    }
+
+    .stage-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .action-btn {
+      appearance: none;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--ink);
+      border: 1px solid var(--ink);
+      border-radius: 3px;
+      padding: 0.48rem 1.05rem;
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: #1c478e;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.97);
+    }
+
+    .action-btn .btn-text {
+      transition: opacity 160ms ease, filter 160ms ease;
+    }
+
+    .action-btn .btn-text.swapping {
+      opacity: 0.5;
+      filter: blur(1.5px);
+    }
+
+    /* Grouping 3: Boot in QEMU terminal — exact same 100% width as groupings 1 & 2 */
+    .term {
+      width: 100%;
+      background: var(--bg-term);
+      color: var(--ink);
+      border-radius: 5px;
+      border: 1px solid var(--rule);
+      overflow: hidden;
+      animation: riseSupport 460ms var(--ease-out) 140ms both;
+    }
+
+    .term-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.62rem 1.15rem;
+      background: var(--bg-term-bar);
+      border-bottom: 1px solid var(--term-rule);
+    }
+
+    .term-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-family: var(--mono);
+      font-size: clamp(0.7rem, 0.84vw, 0.78rem);
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      min-width: 0;
+    }
+
+    .term-meta strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .term-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .copy-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      background: rgba(246, 244, 237, 0.09);
+      border: 1px solid rgba(246, 244, 237, 0.3);
+      border-radius: 3px;
+      padding: 0.3rem 0.72rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--ink);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 160ms var(--ease-out), border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+    }
+
+    .copy-btn:active {
+      transform: scale(0.97);
+    }
+
+    .copy-btn[data-copied="true"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #1b458a;
+    }
+
+    .copy-icon-wrap {
+      position: relative;
+      width: 13px;
+      height: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .copy-icon-wrap svg {
+      position: absolute;
+      inset: 0;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), filter 180ms ease;
+    }
+
+    .icon-check {
+      opacity: 0;
+      transform: scale(0.86);
+      filter: blur(1.5px);
+    }
+
+    .copy-btn[data-copied="true"] .icon-copy {
+      opacity: 0;
+      transform: scale(0.86);
+      filter: blur(1.5px);
+    }
+
+    .copy-btn[data-copied="true"] .icon-check {
+      opacity: 1;
+      transform: scale(1);
+      filter: blur(0);
+    }
+
+    .term-body {
+      padding: clamp(0.95rem, 1.8vh, 1.25rem) 1.25rem;
+      overflow-x: auto;
+    }
+
+    .cmd-lines {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: clamp(0.75rem, 0.94vw, 0.85rem);
+      line-height: 1.68;
+      color: var(--ink);
+      white-space: pre;
+    }
+
+    .cmd-prompt {
+      color: var(--ink-muted);
+      user-select: none;
+    }
+
+    .cmd-flag {
+      color: var(--ink-muted);
+    }
+
+    /* Pointer-gated hover states (Emil Kowalski standard) */
+    @media (hover: hover) and (pointer: fine) {
+      .nav-links a:hover {
+        color: var(--ink-pure);
+      }
+
+      .detail a:hover {
+        color: var(--ink-pure);
+        text-decoration-color: var(--ink-pure);
+      }
+
+      .action-btn:hover {
+        background: var(--ink-pure);
+        border-color: var(--ink-pure);
+      }
+
+      .copy-btn:hover {
+        border-color: var(--ink);
+        background: rgba(246, 244, 237, 0.16);
+      }
+
+      .copy-btn[data-copied="true"]:hover {
+        background: var(--ink-pure);
+        border-color: var(--ink-pure);
+      }
+    }
+
+    /* Keyframes */
+    @keyframes fadeOnly {
+      from { opacity: 0; }
+    }
+
+    @keyframes stageEnter {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+    }
+
+    @keyframes riseLead {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+    }
+
+    @keyframes riseSupport {
+      from {
+        opacity: 0;
+        transform: translateY(7px);
+      }
+    }
+
+    @keyframes haloBreath {
+      0% {
+        opacity: 0.6;
+        transform: scale(1);
+      }
+      70% {
+        opacity: 0;
+        transform: scale(2.5);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(2.5);
+      }
+    }
+
+    /* Responsive stacking for narrow viewports */
+    @media (max-width: 960px) {
+      .frame {
+        padding: 1.15rem 1.35rem 2.25rem;
+        gap: 1.4rem;
+      }
+
+      .canvas {
+        gap: 1.65rem;
+      }
+
+      h1 {
+        font-size: clamp(1.9rem, 6vw, 2.5rem);
+        line-height: 1.14;
+      }
+
+      .spread {
+        grid-template-columns: 1fr;
+        gap: 1.75rem;
+      }
+
+      .story {
+        justify-content: flex-start;
+      }
+
+      .stage-foot {
+        justify-content: flex-start;
+      }
+
+      .cmd-lines {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    @media (max-width: 560px) {
+      html {
+        font-size: 16px;
+      }
+
+      header {
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+      }
+
+      .disclaimer-badge {
+        white-space: normal;
+      }
+
+      .nav-links {
+        justify-content: flex-start;
+        gap: 0.35rem 1rem;
+      }
+
+      .term-bar {
+        padding: 0.6rem 0.9rem;
+      }
+    }
+
+    /* Reduced motion — collapse movement and choreography, keep clarity */
+    @media (prefers-reduced-motion: reduce) {
+      header,
+      .stage,
+      h1,
+      .lead,
+      .detail,
+      .term {
+        animation: fadeOnly 180ms ease both;
+      }
+
+      .node-group,
+      .do-chip,
+      .action-btn,
+      .copy-btn,
+      .copy-icon-wrap svg {
+        transition-duration: 0.01ms !important;
+      }
+
+      .halo-ring.pulsing {
+        animation: none;
+        opacity: 0;
+      }
+
+      .packet-dot {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <div class="brand">
+        <span class="wordmark">
+          <span class="signal-dot" aria-hidden="true"></span>
+          <span>workerd-os</span>
+        </span>
+        <span class="disclaimer-badge">Unofficial &middot; Not affiliated with Cloudflare</span>
+      </div>
+      <nav class="nav-links" aria-label="Release artifacts">
+        <a href="https://github.com/yawnt/workerd-os/releases/latest/download/workerd-os-x86_64.iso">workerd-os-x86_64.iso</a>
+        <a href="https://github.com/yawnt/workerd-os/releases/latest/download/SHA256SUMS">SHA256SUMS</a>
+        <a href="https://github.com/yawnt/workerd-os">GitHub</a>
+      </nav>
+    </header>
+
+    <main class="canvas">
+      <h1>You wrote a Worker. <span>Don't adopt a computer.</span></h1>
+
+      <div class="spread">
+        <section class="story">
+          <p class="lead">
+            You do not SSH into a lightbulb, patch it, or back up its drive. When one goes dark, you screw in another.
+          </p>
+
+          <p class="detail">
+            <strong>workerd-os</strong> is a diskless Linux ISO with only <code>systemd</code> and <a href="https://workerd.dev/">workerd</a>, built from <a href="https://stagex.tools/">StageX</a>. Boot it in a VM or flash it to a USB stick or drive. It runs from RAM, reads keys from <code>systemd</code> credentials, and loads its config, Workers, and Durable Objects from Object&nbsp;Storage&nbsp;(S3).
+          </p>
+        </section>
+
+        <section class="stage" id="cluster-stage" aria-label="Interactive two-node cluster demonstration">
+          <div class="diagram-canvas">
+            <svg viewBox="0 0 460 194" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Object Storage (S3) connected to two diskless peer nodes running Durable Objects">
+              <!-- Object Storage (S3) top tile -->
+              <g class="tile-elevated">
+                <rect x="64" y="1" width="332" height="50" rx="3" fill="rgba(246, 244, 237, 0.1)" stroke="rgba(246, 244, 237, 0.52)" stroke-width="1.2"/>
+                <circle cx="86" cy="26" r="3.6" fill="#f6f4ed"/>
+                <text x="98" y="31" fill="#f6f4ed" font-family="Helvetica Neue, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15.5" font-weight="500" letter-spacing="-0.2">Object Storage (S3)</text>
+                <text x="378" y="30" text-anchor="end" fill="#c7d8f3" font-family="SF Mono, Menlo, monospace" font-size="10">code &middot; state</text>
+              </g>
+
+              <!-- Base muted guide tracks from S3 to both nodes -->
+              <path d="M168 51 V76 H105 V102" stroke="rgba(246, 244, 237, 0.2)" stroke-width="1.25" stroke-dasharray="3 4" fill="none"/>
+              <path d="M292 51 V76 H355 V102" stroke="rgba(246, 244, 237, 0.2)" stroke-width="1.25" stroke-dasharray="3 4" fill="none"/>
+
+              <!-- Active S3 wires — both equal peers connect solidly to Object Storage (S3) -->
+              <path id="svg-wire-a" pathLength="100" d="M168 51 V76 H105 V102" stroke="#f6f4ed" stroke-width="1.65" stroke-dasharray="100" stroke-dashoffset="0" fill="none"/>
+              <path id="svg-wire-b" pathLength="100" d="M292 51 V76 H355 V102" stroke="#f6f4ed" stroke-width="1.65" stroke-dasharray="100" stroke-dashoffset="0" fill="none"/>
+
+              <!-- Live linear WAL & lease sync pulses on both active S3 wires -->
+              <circle id="pulse-a" class="packet-dot visible" r="3" fill="#ffffff">
+                <animateMotion dur="2.1s" begin="0s" repeatCount="indefinite" path="M105 102 V76 H168 V51"/>
+              </circle>
+              <circle id="pulse-b" class="packet-dot visible" r="3" fill="#ffffff">
+                <animateMotion dur="2.1s" begin="-1.05s" repeatCount="indefinite" path="M355 102 V76 H292 V51"/>
+              </circle>
+
+              <!-- Peer LAN link with bidirectional RPC pulse -->
+              <line x1="209" y1="147" x2="251" y2="147" stroke="rgba(246, 244, 237, 0.2)" stroke-width="1.25" stroke-dasharray="2 3"/>
+              <line id="svg-peer-active" pathLength="100" x1="209" y1="147" x2="251" y2="147" stroke="rgba(246, 244, 237, 0.85)" stroke-width="1.45" stroke-dasharray="100" stroke-dashoffset="0"/>
+              <circle id="pulse-peer" class="packet-dot visible" r="2.6" fill="#ffffff">
+                <animateMotion dur="2.4s" begin="-0.6s" repeatCount="indefinite" path="M210 147 H250 H210"/>
+              </circle>
+
+              <!-- Left peer node -->
+              <g id="svg-box-a" class="node-group tile-elevated">
+                <rect id="svg-a-rect" class="node-rect" x="1" y="102" width="208" height="90" rx="3" fill="rgba(246, 244, 237, 0.12)" stroke="#f6f4ed" stroke-width="1.4"/>
+                <circle id="svg-a-halo" class="halo-ring pulsing" cx="21" cy="127" r="3.6" fill="none" stroke="#ffffff" stroke-width="1.15"/>
+                <circle id="svg-a-dot" class="node-dot" cx="21" cy="127" r="3.6" fill="#ffffff"/>
+                <text id="svg-a-name" x="34" y="132" fill="#f6f4ed" font-family="Helvetica Neue, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15.5" font-weight="500" letter-spacing="-0.2">Box A</text>
+                <text id="svg-a-tag" x="193" y="131" text-anchor="end" fill="#c7d8f3" font-family="SF Mono, Menlo, monospace" font-size="9.5">RAM</text>
+
+                <!-- 4 Durable Object slots inside left node (auto-sized to fill full 179px width) -->
+                <g id="a-do-1" class="do-chip" style="transform: translateX(15px)">
+                  <rect x="0" y="152" width="86" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(43px)">DO 1</text>
+                </g>
+                <g id="a-do-2" class="do-chip" style="transform: translateX(108px)">
+                  <rect x="0" y="152" width="86" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(43px)">DO 2</text>
+                </g>
+                <g id="a-do-3" class="do-chip hidden" style="transform: translateX(107px)">
+                  <rect x="0" y="152" width="41" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(20.5px)">DO 3</text>
+                </g>
+                <g id="a-do-4" class="do-chip hidden" style="transform: translateX(153px)">
+                  <rect x="0" y="152" width="41" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(20.5px)">DO 4</text>
+                </g>
+              </g>
+
+              <!-- Right peer node -->
+              <g id="svg-box-b" class="node-group tile-elevated">
+                <rect id="svg-b-rect" class="node-rect" x="251" y="102" width="208" height="90" rx="3" fill="rgba(246, 244, 237, 0.12)" stroke="#f6f4ed" stroke-width="1.4"/>
+                <circle id="svg-b-halo" class="halo-ring pulsing" cx="271" cy="127" r="3.6" fill="none" stroke="#ffffff" stroke-width="1.15"/>
+                <circle id="svg-b-dot" class="node-dot" cx="271" cy="127" r="3.6" fill="#ffffff"/>
+                <text id="svg-b-name" x="284" y="132" fill="#f6f4ed" font-family="Helvetica Neue, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15.5" font-weight="500" letter-spacing="-0.2">Box B</text>
+                <text id="svg-b-tag" x="443" y="131" text-anchor="end" fill="#c7d8f3" font-family="SF Mono, Menlo, monospace" font-size="9.5">RAM</text>
+
+                <!-- 4 Durable Object slots inside right node (auto-sized to fill full 179px width) -->
+                <g id="b-do-1" class="do-chip hidden" style="transform: translateX(265px)">
+                  <rect x="0" y="152" width="41" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(20.5px)">DO 1</text>
+                </g>
+                <g id="b-do-2" class="do-chip hidden" style="transform: translateX(311px)">
+                  <rect x="0" y="152" width="41" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(20.5px)">DO 2</text>
+                </g>
+                <g id="b-do-3" class="do-chip" style="transform: translateX(265px)">
+                  <rect x="0" y="152" width="86" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(43px)">DO 3</text>
+                </g>
+                <g id="b-do-4" class="do-chip" style="transform: translateX(358px)">
+                  <rect x="0" y="152" width="86" height="25" rx="2.5" fill="#f6f4ed"/>
+                  <text x="0" y="168" text-anchor="middle" fill="#1c478e" font-family="SF Mono, Menlo, monospace" font-size="9.5" font-weight="600" style="transform: translateX(43px)">DO 4</text>
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <div class="stage-foot">
+            <button class="action-btn" type="button" id="next-step">
+              <span class="btn-text" id="next-label">Pull the cord</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <section class="term" aria-label="Boot the live image in QEMU">
+        <div class="term-bar">
+          <span class="term-meta">
+            <span class="term-dot" aria-hidden="true"></span>
+            <strong>Boot in QEMU</strong>
+          </span>
+          <button class="copy-btn" type="button" id="copy-cmd" data-copied="false">
+            <span class="copy-icon-wrap" aria-hidden="true">
+              <svg class="icon-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>
+                <path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/>
+              </svg>
+              <svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.2 8.4 6.5 11.7 13 4.8"/>
+              </svg>
+            </span>
+            <span id="copy-label">Copy</span>
+          </button>
+        </div>
+        <div class="term-body">
+          <pre class="cmd-lines"><span class="cmd-prompt">$ </span>curl -fsSL https://workerd-os.pages.dev/run.sh | sh</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+      const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+
+      // Cycles infinitely: Pull the cord (left) -> Plug in another (left) -> Pull the cord (right) -> Plug in another (right) ...
+      let phase = "running"; // "running" | "unplugged"
+      let targetSide = "a";  // which side gets unplugged next ("a" = left, "b" = right)
+      let nextBoxNum = 3;    // A=1, B=2, next fresh box is C=3
+      let names = { a: "Box A", b: "Box B" };
+      let runningAnims = [];
+      let swapTimer = null;
+
+      const el = (id) => document.getElementById(id);
+      const wire = { a: el("svg-wire-a"), b: el("svg-wire-b") };
+      const box = { a: el("svg-box-a"), b: el("svg-box-b") };
+      const peerActive = el("svg-peer-active");
+
+      function boxLabel(n) {
+        return n <= 26 ? "Box " + String.fromCharCode(64 + n) : "Box " + n;
+      }
+
+      function cancelRunning() {
+        runningAnims.forEach((a) => a.cancel());
+        runningAnims = [];
+      }
+
+      function animateOffset(node, targetOffset, duration, delay) {
+        const currentVal = parseFloat(getComputedStyle(node).strokeDashoffset) || 0;
+        if (reducedMotion || Math.abs(currentVal - targetOffset) < 0.5) {
+          node.setAttribute("stroke-dashoffset", String(targetOffset));
+          return;
+        }
+        const anim = node.animate(
+          [{ strokeDashoffset: currentVal }, { strokeDashoffset: targetOffset }],
+          { duration, delay, easing: EASE_IN_OUT, fill: "forwards" }
+        );
+        anim.onfinish = () => {
+          node.setAttribute("stroke-dashoffset", String(targetOffset));
+          anim.cancel();
+        };
+        runningAnims.push(anim);
+      }
+
+      function setDOs(side, activeList) {
+        const baseX = side === "a" ? 15 : 265;
+        const totalW = 179;
+        const count = activeList.length;
+        const gap = count > 2 ? 5 : 7;
+        const chipW = count > 0 ? (totalW - gap * (count - 1)) / count : 41;
+
+        for (let i = 1; i <= 4; i++) {
+          const chip = el(side + "-do-" + i);
+          const pos = activeList.indexOf(i);
+          if (pos === -1) {
+            chip.classList.add("hidden");
+            continue;
+          }
+          const x = baseX + pos * (chipW + gap);
+          chip.classList.remove("hidden");
+          chip.style.transform = "translateX(" + x + "px)";
+          const rect = chip.querySelector("rect");
+          const label = chip.querySelector("text");
+          rect.style.width = chipW + "px";
+          rect.setAttribute("width", String(chipW));
+          label.style.transform = "translateX(" + (chipW / 2) + "px)";
+        }
+      }
+
+      function setNodeOnline(side, online, activeDOs) {
+        const group = box[side];
+        const rect = el("svg-" + side + "-rect");
+        el("svg-" + side + "-name").textContent = names[side];
+
+        if (online) {
+          group.style.transform = "translateY(0px) scale(1)";
+          group.style.opacity = "1";
+          group.classList.add("tile-elevated");
+          rect.setAttribute("stroke", "#f6f4ed");
+          rect.setAttribute("stroke-width", "1.4");
+          rect.setAttribute("stroke-dasharray", "");
+          rect.setAttribute("fill", "rgba(246, 244, 237, 0.12)");
+          el("svg-" + side + "-dot").setAttribute("fill", "#ffffff");
+          el("svg-" + side + "-halo").classList.add("pulsing");
+          el("svg-" + side + "-tag").textContent = "RAM";
+          el("pulse-" + side).classList.add("visible");
+          setDOs(side, activeDOs);
+        } else {
+          group.style.transform = "translateY(5px) scale(0.97)";
+          group.style.opacity = "0.45";
+          group.classList.remove("tile-elevated");
+          rect.setAttribute("stroke", "rgba(246, 244, 237, 0.34)");
+          rect.setAttribute("stroke-width", "1.15");
+          rect.setAttribute("stroke-dasharray", "4 3");
+          rect.setAttribute("fill", "rgba(246, 244, 237, 0.03)");
+          el("svg-" + side + "-dot").setAttribute("fill", "rgba(246, 244, 237, 0.3)");
+          el("svg-" + side + "-halo").classList.remove("pulsing");
+          el("svg-" + side + "-tag").textContent = "offline";
+          el("pulse-" + side).classList.remove("visible");
+          setDOs(side, []);
+        }
+      }
+
+      function swapButtonLabel(text) {
+        const btnText = el("next-label");
+        if (swapTimer) clearTimeout(swapTimer);
+        if (reducedMotion) {
+          btnText.textContent = text;
+          return;
+        }
+        btnText.classList.add("swapping");
+        swapTimer = setTimeout(() => {
+          btnText.textContent = text;
+          btnText.classList.remove("swapping");
+        }, 95);
+      }
+
+      function step() {
+        cancelRunning();
+        const other = targetSide === "a" ? "b" : "a";
+
+        if (phase === "running") {
+          // Unplug targetSide: survivor restores its DOs from Object Storage (S3) and serves all 4
+          const killed = targetSide;
+          const survivor = other;
+          phase = "unplugged";
+
+          swapButtonLabel("Plug in another");
+          setNodeOnline(killed, false, []);
+          setNodeOnline(survivor, true, [1, 2, 3, 4]);
+          el("pulse-peer").classList.remove("visible");
+
+          animateOffset(wire[killed], 100, 180, 0);
+          animateOffset(peerActive, 100, 160, 0);
+
+          if (!reducedMotion) {
+            const bump = box[survivor].animate(
+              [{ transform: "scale(1)" }, { transform: "scale(1.018)" }, { transform: "scale(1)" }],
+              { duration: 280, delay: 90, easing: EASE_OUT }
+            );
+            runningAnims.push(bump);
+          }
+        } else {
+          // Boot a fresh box in the dead slot, connect to S3 & peer, rebalance DOs 2 + 2, then flip targetSide
+          const slot = targetSide;
+          const survivor = other;
+          names[slot] = boxLabel(nextBoxNum++);
+          phase = "running";
+          targetSide = survivor;
+
+          swapButtonLabel("Pull the cord");
+          setNodeOnline("a", true, [1, 2]);
+          setNodeOnline("b", true, [3, 4]);
+          el("pulse-peer").classList.add("visible");
+
+          animateOffset(wire[slot], 0, 300, 40);
+          animateOffset(peerActive, 0, 240, 130);
+
+          if (!reducedMotion) {
+            const enter = box[slot].animate(
+              [
+                { opacity: 0, transform: "translateY(8px) scale(0.95)" },
+                { opacity: 1, transform: "translateY(0px) scale(1)" }
+              ],
+              { duration: 280, easing: EASE_OUT }
+            );
+            runningAnims.push(enter);
+          }
+        }
+      }
+
+      el("next-step").addEventListener("click", step);
+
+      const copyBtn = el("copy-cmd");
+      const copyLabel = el("copy-label");
+      let copyReset = null;
+      const rawCmd = "curl -fsSL https://workerd-os.pages.dev/run.sh | sh";
+
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(rawCmd);
+          copyBtn.dataset.copied = "true";
+          copyLabel.textContent = "Copied";
+          if (copyReset) clearTimeout(copyReset);
+          copyReset = setTimeout(() => {
+            copyBtn.dataset.copied = "false";
+            copyLabel.textContent = "Copy";
+          }, 1800);
+        } catch {
+          copyLabel.textContent = "Select";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
