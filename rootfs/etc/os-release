@@ -1,0 +1,6 @@
+NAME="workerd-os"
+PRETTY_NAME="workerd-os (StageX)"
+ID=workerd-os
+ID_LIKE=stagex
+VERSION_ID=2026-12-02
+HOME_URL="https://workerd.dev/"

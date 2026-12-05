@@ -1,0 +1,14 @@
+# Physical NICs only: the kernel's dummy0/ifb* links are Type=ether too, and their instant
+# link-local addresses would let network-online.target fire before any NIC has a DHCP lease.
+[Match]
+Kind=!*
+Type=ether
+KernelCommandLine=!workerd.no_dhcp
+
+[Network]
+DHCP=yes
+LinkLocalAddressing=fallback
+
+[Link]
+RequiredForOnline=routable
+RequiredFamilyForOnline=ipv4

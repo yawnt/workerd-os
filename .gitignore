@@ -1,0 +1,5 @@
+dist/
+.r2.env
+.wrangler/
+.cloudflare/
+.DS_Store
